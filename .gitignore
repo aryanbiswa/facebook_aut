@@ -1,0 +1,19 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Browser profiles & sessions
+chrome_profile/
+chrome_profiles_instagram/
+
+# Credentials, databases & local data
+account_details.xlsx
+dashboard.db
+dashboard_settings.json
+backups/
+exports/
+target_lists/
+message_to_send.docx
+.env
+.env.*

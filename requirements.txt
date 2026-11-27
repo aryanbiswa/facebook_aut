@@ -1,0 +1,4 @@
+selenium>=4.15
+openpyxl>=3.1
+pyperclip>=1.8
+python-docx>=1.0

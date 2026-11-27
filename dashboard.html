@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%233b5bdb'/%3E%3Cpath d='M4 5h8v5H7l-3 2z' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --border: #e3e5ea; --text: #1b1d22; --muted: #6b7180;
+    --accent: #3b5bdb; --accent-text: #ffffff; --danger: #d6336c; --ok: #2b8a3e; --warn: #c77700;
+    --soft: #f0f2f6; --console: #14161b; --console-text: #d7dbe3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317; --panel: #1a1d23; --border: #2a2e37; --text: #e6e8ec; --muted: #9098a8;
+      --accent: #6d8bff; --accent-text: #0d0f14; --danger: #ff6b9a; --ok: #5cc26f; --warn: #f0a33a;
+      --soft: #22262e; --console: #0c0d10; --console-text: #cfd4dd;
+    }
+  }
+  * { box-sizing: border-box; }
+  a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+  [hidden] { display: none !important; } /* class display rules (e.g. flex) must not override hidden */
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; flex-wrap: wrap;
+           background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; }
+  header h1 a { color: var(--text); }
+  .crumb { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .crumb .sep { color: var(--muted); font-weight: 400; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+          background: var(--soft); color: var(--muted); text-transform: capitalize; white-space: nowrap; }
+  .pill.running { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .pill.waiting, .pill.logging, .pill.stopping, .pill.checking { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .pill.login { background: var(--warn); color: #111; }
+  .spacer { flex: 1; }
+  main { padding: 20px 24px 40px; display: grid; gap: 20px; max-width: 1400px; margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 900px) { main { padding: 16px; } header { padding: 12px 16px; } }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; }
+  section h2 { font-size: 15px; margin: 0 0 14px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  section h2 .sub { font-weight: 400; color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px;
+         background: var(--bg); color: var(--text); font: inherit; }
+  input[type=checkbox] { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); cursor: pointer; }
+  textarea { resize: vertical; min-height: 84px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--border);
+           background: var(--soft); color: var(--text); cursor: pointer; }
+  button:hover:not(:disabled) { filter: brightness(0.96); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.ghost { background: transparent; }
+  button.sm { padding: 4px 10px; font-size: 12px; }
+  .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .banner { margin-top: 14px; padding: 12px; border-radius: 8px; border: 1px solid var(--warn);
+            background: color-mix(in srgb, var(--warn) 10%, transparent); }
+  .banner p { margin: 0 0 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } .row { grid-template-columns: 1fr; } }
+  .kpi { background: var(--soft); border-radius: 8px; padding: 10px; }
+  .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+
+  /* campaigns grid */
+  .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); cursor: pointer;
+          display: flex; flex-direction: column; gap: 6px; position: relative; transition: border-color .15s; }
+  .card:hover { border-color: var(--accent); }
+  .card.live { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  .card h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; padding-right: 26px; }
+  .card .big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .card .del { position: absolute; top: 8px; right: 8px; padding: 2px 8px; font-size: 14px; line-height: 1.2;
+               background: transparent; border-color: transparent; color: var(--muted); }
+  .card .del:hover { color: var(--danger); border-color: var(--border); }
+  .card .warn { color: var(--warn); font-size: 12px; font-weight: 600; }
+  .card.new { border-style: dashed; align-items: stretch; justify-content: center; cursor: default; }
+  .card.new:hover { border-color: var(--border); }
+  .progress { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--ok); }
+
+  .acct-table td { vertical-align: middle; }
+  .acct-table input[type=number] { width: 78px; padding: 5px 8px; }
+  .acct-table tr.on td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .acct-table th.camp { text-align: center; }
+  .acct-table td.camp { text-align: center; white-space: nowrap; }
+  .camp-prog { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .camp-prog.ended { color: var(--warn); }
+  .rot b { font-variant-numeric: tabular-nums; }
+  .bar { height: 4px; background: var(--soft); border-radius: 2px; margin-top: 4px; width: 90px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .msg { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; background: var(--bg); }
+  .msg.next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .msg-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .msg-head .num { font-weight: 700; }
+  .msg-head .count { font-size: 12px; color: var(--muted); }
+  .msg-head button { padding: 3px 9px; font-size: 12px; margin-left: auto; }
+  .switch { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 700;
+            color: var(--ok); cursor: pointer; user-select: none; }
+  .switch input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 30px; height: 17px; margin: 0;
+            border-radius: 999px; background: var(--border); position: relative; transition: background .15s; }
+  .switch input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
+            border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input[type=checkbox]:checked { background: var(--ok); }
+  .switch input[type=checkbox]:checked::after { transform: translateX(13px); }
+  .msg.off { border-style: dashed; }
+  .msg.off .switch { color: var(--muted); }
+  .msg.off .num, .msg.off textarea, .msg.off .via, .msg.off .chars { opacity: .5; }
+  .msg textarea { background: var(--panel); }
+  .msg .chars { font-size: 11px; color: var(--muted); text-align: right; margin-top: 3px; }
+  .via { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .via .lbl { font-size: 12px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+  .via button { padding: 2px 10px; font-size: 12px; border-radius: 999px; background: transparent; color: var(--muted); }
+  .via button.on { color: #fff; border-color: transparent; }
+  .via button.all.on { background: var(--accent); color: var(--accent-text); }
+  .via button.gone { text-decoration: line-through; }
+  .console { background: var(--console); color: var(--console-text); border-radius: 8px; padding: 10px 12px;
+             font: 12.5px/1.5 ui-monospace, Consolas, monospace; height: 260px; overflow: auto; white-space: pre-wrap; }
+  .console .t { color: #7d8597; }
+  .console .err { color: #ff8fab; }
+  .console .who { font-weight: 700; }
+  .table-wrap { overflow: auto; max-height: 460px; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { position: sticky; top: 0; background: var(--soft); font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; z-index: 1; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  td.nowrap { white-space: nowrap; }
+  td.msgtext { max-width: 520px; }
+  td.msgtext div { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; cursor: pointer; }
+  td.msgtext div.open { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; }
+  .st { font-size: 12px; font-weight: 600; text-transform: capitalize; }
+  .st.sent, .st.completed { color: var(--ok); }
+  .st.skipped, .st.stopped, .st.interrupted, .st.undelivered { color: var(--warn); }
+  .st.replied { color: var(--accent); }
+  .st.error { color: var(--danger); }
+  .st.running, .st.logging, .st.waiting, .st.stopping, .st.checking { color: var(--accent); }
+  .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .filters > * { width: auto; min-width: 150px; }
+  .filters input { flex: 1; }
+  .empty { padding: 18px; text-align: center; color: var(--muted); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 10px 16px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10;
+           max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--danger); color: #fff; }
+  .dirty { color: var(--warn); font-size: 12px; font-weight: 600; }
+  .banner.offline { max-width: 1400px; margin: 20px auto 0; width: calc(100% - 48px); border-color: var(--danger);
+                    background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .banner.offline a { color: var(--accent); }
+  .next-up { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; padding: 14px 16px; border-radius: 10px;
+             border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .next-up .big { font-size: 18px; font-weight: 700; }
+  .next-up .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+  .next-up .then { color: var(--muted); font-size: 13px; }
+  .next-up .sending div { margin-bottom: 2px; }
+  .next-up.done { border-color: var(--border); background: var(--soft); }
+  .tabs { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: none; }
+  .tab { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 7px 14px; }
+  .tab.active { background: var(--accent); color: var(--accent-text); }
+  #filesSection { position: relative; }
+  .drop-overlay { position: absolute; inset: 0; border: 2px dashed var(--accent); border-radius: 10px; display: flex;
+                  align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: var(--accent);
+                  background: color-mix(in srgb, var(--panel) 88%, transparent); pointer-events: none; }
+  tr.is-next td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  tr.is-sending td { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px;
+           background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .badge.accent { background: var(--accent); color: var(--accent-text); }
+  .badge.ok { background: var(--ok); color: #fff; }
+  .acct-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .camp-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 4px;
+              background: var(--soft); color: var(--text); border: 1px solid var(--border); white-space: nowrap; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .inline-input { display: flex; gap: 8px; }
+  .inline-input input { flex: 1; }
+  .delay-box { display: flex; align-items: center; gap: 6px; }
+  .delay-box input { width: 70px; padding: 6px 8px; }
+  .acct-table td.fu { text-align: center; white-space: nowrap; }
+  .due { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .due.has { color: var(--accent); font-weight: 700; }
+  .card .replies { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .fu-settings { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
+  .fu-settings .days { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .fu-settings .days input { width: 70px; padding: 6px 8px; }
+  .switch.big { font-size: 13px; }
+  .badge.reply { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .badge.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+  .reply-text { font-style: italic; }
+  td.replytext { max-width: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="crumb">
+    <a id="homeLink" href="#/">DM Dashboard</a>
+    <span id="crumbSep" class="sep" hidden>/</span>
+    <span id="crumbName" hidden></span>
+  </div>
+  <span id="statusPill" class="pill">idle</span>
+  <span class="spacer"></span>
+  <span id="headInfo" class="muted small"></span>
+</header>
+
+<div id="offline" class="banner offline" hidden>
+  <p><b>The dashboard server isn't running, so nothing can load or save.</b></p>
+  <p>Double-click <code>start_dashboard.bat</code> in the <code>facebook_aut</code> folder (or run
+    <code>python dashboard.py</code> there), keep that black window open, and use the page it opens at
+    <a href="http://127.0.0.1:8765">http://127.0.0.1:8765</a>. Opening <code>dashboard.html</code> directly won't work.</p>
+</div>
+
+<!-- ================= HOME ================= -->
+<main id="homeView">
+  <section>
+    <h2>Campaigns <span class="sub">click one to manage its messages and username files</span></h2>
+    <div id="cards" class="cards"></div>
+  </section>
+
+  <section>
+    <h2>Send DMs <span class="sub">give each account a number per campaign (and under <b>Follow-ups</b>) and start — it works
+      through all of them together, using each campaign's own messages. Accounts running the same campaign never message the
+      same person. <b>Check replies</b> goes through an account's inbox and records who answered (sends nothing).</span></h2>
+    <div class="table-wrap" style="max-height:none">
+      <table class="acct-table">
+        <thead id="acctHead"></thead>
+        <tbody id="acctBody"></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <span class="muted small" style="font-weight:600">Browser</span>
+      <div class="tabs" id="modeTabs">
+        <button class="tab" data-headless="0" title="Chrome opens a window for each account so you can watch it work">Show window</button>
+        <button class="tab" data-headless="1" title="Chrome runs in the background with no window">Headless</button>
+      </div>
+      <span class="delay-box"><span class="muted small" style="font-weight:600">Wait</span>
+        <input id="delay" type="number" min="0" step="1" title="Seconds each account waits between DMs">
+        <span class="muted small">s between DMs</span></span>
+      <button id="startBtn" class="primary">Start</button>
+      <button id="stopAllBtn" class="danger" disabled>Stop all</button>
+      <span id="startHint" class="muted small"></span>
+    </div>
+    <p id="modeHint" class="muted small" style="margin:8px 0 0"></p>
+
+    <div id="loginBanner" class="banner" hidden>
+      <p style="margin:0"><b>Waiting for login: <span id="loginWho"></span>.</b> Instagram is probably showing a CAPTCHA, code, or
+        "confirm it's you" check. Complete it in that account's Chrome window and it carries on by itself; nothing to click here.</p>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><b id="kRunning">–</b><span>Accounts running</span></div>
+      <div class="kpi"><b id="kSent">–</b><span>Sent this session</span></div>
+      <div class="kpi"><b id="kSkipped">–</b><span>Skipped</span></div>
+      <div class="kpi"><b id="kStarted">–</b><span>Started</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Live activity <span class="sub" id="consoleSub"></span></h2>
+    <div id="console" class="console"></div>
+  </section>
+
+  <section>
+    <h2>DMs by account <span class="sub">all time, all campaigns</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Account</th><th class="num">Total sent</th><th class="num">Sent today</th>
+          <th class="num" title="Skipped or not delivered">Skipped</th><th class="num">Replies</th>
+          <th class="num">Follow-ups sent</th><th class="num">Runs</th><th>Last run</th><th>Replies last checked</th></tr></thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Run history <span class="sub">one row per account per run</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Account</th><th>Campaigns</th><th>Started</th><th>Stopped</th><th>Duration</th>
+          <th class="num">Asked</th><th class="num">Sent</th><th class="num">Skipped</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody id="runsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- ================= ONE CAMPAIGN ================= -->
+<main id="campView" hidden>
+  <section>
+    <h2><span id="cTitle" style="font-size:18px"></span>
+      <span class="sub" id="cLive"></span>
+      <span class="spacer"></span>
+      <button id="renameBtn" class="sm ghost">Rename</button>
+      <button id="deleteBtn" class="sm ghost" style="color:var(--danger)">Delete campaign</button></h2>
+    <div class="kpis" style="margin-top:0">
+      <div class="kpi"><b id="cPending">–</b><span>To message</span></div>
+      <div class="kpi"><b id="cSent">–</b><span>Already messaged</span></div>
+      <div class="kpi"><b id="cTotal">–</b><span>Unique usernames</span></div>
+      <div class="kpi"><b id="cFiles">–</b><span>Files</span></div>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Start this campaign from the <a href="#/">home page</a> (Send DMs),
+      alongside any other campaigns.</p>
+  </section>
+
+  <!-- MESSAGES -->
+  <section>
+    <h2>Messages <span class="sub">pick which accounts send each message under <b>Send via</b> — each account goes through
+      its own messages in order (e.g. 1 → 3 → 1 …) on its own count. Use a message's <b>On / Off</b> switch to stop sending it
+      without deleting it.</span> <span class="sub" id="msgSummary"></span></h2>
+    <div class="row" style="margin-bottom:14px">
+      <div>
+        <label for="perVariant">People per message before an account switches</label>
+        <input id="perVariant" type="number" min="1" value="5">
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div class="actions">
+      <button id="addBtn">+ Add message</button>
+      <button id="allOnBtn" class="ghost">Turn all on</button>
+      <button id="allOffBtn" class="ghost">Turn all off</button>
+      <button id="saveBtn" class="primary">Save messages</button>
+      <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Changes you save also reach accounts that are already running, from their next DM.</p>
+  </section>
+
+  <!-- FOLLOW-UP -->
+  <section id="fuSection">
+    <h2>Follow-up <span class="sub">people who haven't answered after a few days get one follow-up, from the account that
+      messaged them. Right before sending, that account opens the chat — if they've replied since, it records the reply
+      and sends nothing.</span></h2>
+    <div class="kpis" style="margin-top:0">
+      <div class="kpi"><b id="fReplied">–</b><span id="fRepliedSub">Replied</span></div>
+      <div class="kpi"><b id="fUndelivered">–</b><span title="Instagram said they can't receive messages from accounts they don't follow">Not delivered</span></div>
+      <div class="kpi"><b id="fSent">–</b><span id="fSentSub">Follow-ups sent</span></div>
+      <div class="kpi"><b id="fDue">–</b><span id="fDueSub">Follow-ups due now</span></div>
+    </div>
+    <div class="fu-settings">
+      <label class="switch big"><input type="checkbox" id="fuOn"><span>Follow-ups off</span></label>
+      <span class="days">Send after <input id="fuDays" type="number" min="0.5" step="0.5" value="3"> days with no reply</span>
+    </div>
+    <div id="fuMessages"></div>
+    <div class="actions">
+      <button id="fuAddBtn">+ Add follow-up message</button>
+      <button id="fuSaveBtn" class="primary">Save follow-up</button>
+      <span id="fuDirty" class="dirty" hidden>Unsaved changes</span>
+    </div>
+    <p id="fuHint" class="muted small" style="margin:10px 0 0"></p>
+  </section>
+
+  <!-- REPLIES -->
+  <section>
+    <h2>Replies <span class="sub" id="repliesSub"></span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Who</th><th>To account</th><th>What they said (latest)</th><th>Found</th><th>First DM</th><th>Follow-up</th></tr></thead>
+        <tbody id="repliesBody"></tbody>
+      </table>
+    </div>
+    <p class="muted small" style="margin:8px 0 0">Found by <b>Check replies</b> on the home page, and by the check each
+      follow-up does first. Answer them in Instagram — opening a conversation here or there marks it as seen.</p>
+  </section>
+
+  <!-- FILES -->
+  <section id="filesSection">
+    <h2>Username files <span class="sub">every file you add here joins this campaign's list — no merging needed.
+      Someone who's in several files (or twice in one) is still only messaged once.</span></h2>
+    <div class="table-wrap" style="max-height:none">
+      <table>
+        <thead><tr><th>File</th><th class="num">Usernames</th><th class="num">New to campaign</th>
+          <th class="num" title="Already in a file listed above it">Repeats</th><th class="num">Already messaged</th>
+          <th class="num" title="Rows with no Instagram username or link (e.g. Facebook-only)">No IG handle</th><th></th></tr></thead>
+        <tbody id="filesBody"></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button id="uploadBtn" class="primary">+ Add Excel / CSV…</button>
+      <input id="fileInput" type="file" accept=".xlsx,.csv" multiple hidden>
+      <span class="muted small">A <b>username</b> column (first row = headers), or any column of <code>instagram.com/…</code>
+        links. You can also drop files anywhere on this box, even while it's running.</span>
+    </div>
+    <div id="dropOverlay" class="drop-overlay" hidden>Drop Excel / CSV files to add them to this campaign</div>
+  </section>
+
+  <!-- QUEUE -->
+  <section>
+    <h2>Usernames <span class="sub" id="listSub"></span></h2>
+    <div id="nextUp" class="next-up"></div>
+    <div class="filters" style="margin-top:14px">
+      <div class="tabs">
+        <button id="tabPending" class="tab active">To message</button>
+        <button id="tabSent" class="tab">Already messaged</button>
+      </div>
+      <input id="qSearch" type="search" placeholder="Search usernames…">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="queueHead"></thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+    </div>
+    <p id="queueNote" class="muted small" style="margin:8px 0 0"></p>
+  </section>
+
+  <!-- DM LOG -->
+  <section>
+    <h2>DM log <span class="sub" id="dmCount"></span></h2>
+    <div class="filters">
+      <select id="fAccount"><option value="">All accounts</option></select>
+      <select id="fKind"><option value="">DMs and follow-ups</option><option value="dm">First DMs</option><option value="followup">Follow-ups</option></select>
+      <select id="fStatus"><option value="">All statuses</option><option value="sent">Sent</option><option value="skipped">Skipped</option>
+        <option value="undelivered">Not delivered</option><option value="replied">Already replied (no follow-up)</option><option value="answered">They replied</option></select>
+      <select id="fVariant"><option value="">All messages</option></select>
+      <input id="fSearch" type="search" placeholder="Search username or message…">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>From account</th><th>To</th><th>Type</th><th>Msg #</th><th>Message</th><th>Status</th><th>Reply</th><th>Run</th></tr></thead>
+        <tbody id="dmsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let data = null;
+let view = {name: "home", id: null};
+let messagesDirty = false;
+let messagesLoadedFor = null;
+let fuDirty = false;
+let fuLoadedFor = null;
+const unsaved = () => messagesDirty || fuDirty;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function toast(msg, isErr) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", isErr ? 5000 : 3000);
+}
+async function post(path, body) {
+  let r;
+  try {
+    r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  } catch (e) {
+    $("offline").hidden = false;
+    throw new Error("Dashboard server isn't running -- start it with start_dashboard.bat");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function parseTime(s) { return s ? new Date(s.replace(" ", "T")) : null; }
+function duration(a, b) {
+  if (!a) return "–";
+  const ms = (b || new Date()) - a; if (ms < 0) return "–";
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`;
+}
+const fmt = n => n == null ? "–" : Number(n).toLocaleString();
+function statusClass(s) { return s === "waiting for login" ? "login" : (s || "").split(" ")[0]; }
+const link = u => `<a href="https://www.instagram.com/${encodeURIComponent(u)}/" target="_blank" rel="noopener">@${esc(u)}</a>`;
+
+// A stable colour per account, so the same account reads the same everywhere.
+const TAG_COLORS = ["#3b5bdb", "#2b8a3e", "#c2255c", "#e8590c", "#6741d9", "#0c8599", "#5c940d", "#a61e4d"];
+function acctColor(a) { let h = 0; for (const c of a) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_COLORS[h % TAG_COLORS.length]; }
+const tag = a => `<span class="acct-tag" style="background:${acctColor(a)}">${esc(a)}</span>`;
+const campTag = name => `<span class="camp-tag">${esc(name)}</span>`;
+const FU = "_followups";
+const campName = id => id === FU ? "Follow-ups" : (data.campaigns.find(c => c.id === id) || {}).name || id;
+
+/* ---------- routing: #/ = all campaigns, #/c/<id> = one campaign ---------- */
+function readRoute() {
+  const m = location.hash.match(/^#\/c\/(.+)$/);
+  return m ? {name: "campaign", id: decodeURIComponent(m[1])} : {name: "home", id: null};
+}
+let lastHash = location.hash;
+window.addEventListener("hashchange", () => {
+  if (unsaved() && !confirm("You have unsaved message / follow-up changes. Leave without saving?")) {
+    history.replaceState(null, "", lastHash || "#/"); return;
+  }
+  lastHash = location.hash;
+  messagesDirty = false; messagesLoadedFor = null; $("dirty").hidden = true;
+  fuDirty = false; fuLoadedFor = null; $("fuDirty").hidden = true;
+  view = readRoute(); queueTab = "pending"; $("qSearch").value = ""; $("fSearch").value = "";
+  window.scrollTo(0, 0);
+  showView(); refresh();
+});
+window.addEventListener("beforeunload", e => { if (unsaved()) { e.preventDefault(); e.returnValue = ""; } });
+function showView() {
+  $("homeView").hidden = view.name !== "home";
+  $("campView").hidden = view.name !== "campaign";
+  $("crumbSep").hidden = $("crumbName").hidden = view.name !== "campaign";
+}
+const go = id => location.hash = id ? "#/c/" + encodeURIComponent(id) : "#/";
+
+/* ---------- per-account picks (remembered in this browser) ---------- */
+let picks = {};
+try { picks = JSON.parse(localStorage.getItem("dmPicksByCampaign") || "{}"); } catch (e) {}
+function savePicks() { try { localStorage.setItem("dmPicksByCampaign", JSON.stringify(picks)); } catch (e) {} }
+const pick = a => { const p = (picks[a] ??= {on: false, counts: {}}); p.counts ??= {}; return p; };
+// The campaigns (and counts) this account would start with right now.
+function planFor(a) {
+  const p = pick(a), plan = {};
+  for (const c of data.campaigns) { const n = p.counts[c.id] | 0; if (n > 0) plan[c.id] = n; }
+  // A follow-up number left in the box from before counts only while some are due.
+  const fu = p.counts[FU] | 0; if (fu > 0 && ((data.followups_due || {})[a] || 0) > 0) plan[FU] = fu;
+  return plan;
+}
+
+/* ======================= HOME ======================= */
+function renderCards() {
+  const cards = data.campaigns.map(c => {
+    const pct = c.total ? Math.round(c.sent / c.total * 100) : 0;
+    const warn = !c.files ? "No username files yet — open to add some"
+      : c.total && !c.pending ? "Everyone's been messaged — add more usernames"
+      : !c.messages_on ? "No message switched on" : "";
+    return `<div class="card ${c.running.length ? "live" : ""}" data-id="${esc(c.id)}">
+      <button class="del" data-del="${esc(c.id)}" title="Delete this campaign">✕</button>
+      <h3>${esc(c.name)} ${c.running.length ? `<span class="pill running">running</span>` : ""}</h3>
+      <div><span class="big">${fmt(c.pending)}</span> <span class="muted small">to message</span></div>
+      <div class="progress" title="${pct}% messaged"><i style="width:${pct}%"></i></div>
+      <div class="muted small">${fmt(c.sent)} messaged · ${fmt(c.total)} unique · ${c.files} file${c.files === 1 ? "" : "s"}</div>
+      <div class="muted small">${c.messages_on} message${c.messages_on === 1 ? "" : "s"} on · ${c.today} sent today
+        ${c.running.length ? ` · ${c.running.map(tag).join(" ")}` : ""}</div>
+      <div class="replies">${fmt(c.replied)} repl${c.replied === 1 ? "y" : "ies"}${c.followup_on
+        ? ` · ${fmt(c.followups_due)} follow-up${c.followups_due === 1 ? "" : "s"} due` : ` · <span class="muted">follow-ups off</span>`}</div>
+      ${warn ? `<div class="warn">${esc(warn)}</div>` : ""}
+      ${c.errors.length ? `<div class="warn">${esc(c.errors[0])}</div>` : ""}
+    </div>`;
+  }).join("");
+  const html = cards + `<div class="card new" id="newCard">
+      <label for="newName">New campaign</label>
+      <div class="inline-input"><input id="newName" placeholder="e.g. Myrtos Round 2" maxlength="60">
+        <button id="createBtn" class="primary">Add</button></div>
+      <span class="muted small">Then add its messages and username files.</span></div>`;
+  const box = $("cards");
+  // Don't rebuild while someone's typing a new name.
+  if (box.dataset.h === html || document.activeElement === $("newName")) return;
+  const typed = $("newName")?.value || "";
+  box.innerHTML = html; box.dataset.h = html;
+  $("newName").value = typed;
+}
+$("cards").addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    e.stopPropagation();
+    return deleteCampaign(del.dataset.del);
+  }
+  if (e.target.closest("#createBtn")) return createCampaign();
+  const card = e.target.closest(".card[data-id]");
+  if (card) go(card.dataset.id);
+});
+$("cards").addEventListener("keydown", e => { if (e.target.id === "newName" && e.key === "Enter") createCampaign(); });
+async function createCampaign() {
+  const name = $("newName").value.trim();
+  if (!name) return toast("Type a name for the campaign first.", true);
+  try {
+    const r = await post("/api/campaigns/create", {name});
+    $("newName").value = "";
+    toast(`Created ${name} — add its messages and username files`);
+    go(r.id);
+  } catch (e) { toast(e.message, true); }
+}
+async function deleteCampaign(id) {
+  const name = campName(id);
+  if (!confirm(`Delete the campaign "${name}"?\n\nIts username files are moved to target_lists/_removed (not destroyed), ` +
+               `and its DM history stays in the log.`)) return;
+  try {
+    await post("/api/campaigns/delete", {id});
+    Object.values(picks).forEach(p => delete (p.counts || {})[id]); savePicks();
+    toast(`Deleted ${name}`);
+    if (view.name === "campaign") go(null); else refresh();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- send DMs table: accounts x campaigns ---------- */
+function liveFor(a) { return data.live.find(r => r.account === a); }
+
+function buildAcctTable() {
+  const key = data.accounts.join("\n") + "|" + data.campaigns.map(c => c.id + ":" + c.name).join(",");
+  const body = $("acctBody");
+  if (body.dataset.key === key) return;
+  body.dataset.key = key;
+  $("acctHead").innerHTML = `<tr><th style="width:34px"><input type="checkbox" id="allChk" title="Select all"></th>
+    <th>Account</th>${data.campaigns.map(c => `<th class="camp" title="How many ${esc(c.name)} DMs this account sends">${esc(c.name)}</th>`).join("")}
+    <th class="camp" title="Follow-ups to people this account DM'd who haven't answered (campaigns with follow-ups on)">Follow-ups</th>
+    <th>Status</th><th class="num">Sent / asked</th><th>Doing now</th><th>Running for</th><th></th></tr>`;
+  $("allChk").addEventListener("change", e => {
+    data.accounts.filter(a => !liveFor(a)).forEach(a => pick(a).on = e.target.checked);
+    savePicks(); updateAcctTable();
+  });
+  const cols = data.campaigns.length + 8;
+  if (!data.accounts.length) {
+    body.innerHTML = `<tr><td colspan="${cols}" class="empty">No accounts found in account_details.xlsx.</td></tr>`;
+    return;
+  }
+  body.innerHTML = data.accounts.map((a, i) => `<tr data-i="${i}">
+      <td><input type="checkbox" class="chk"></td>
+      <td>${tag(a)}</td>
+      ${data.campaigns.map(c => `<td class="camp" data-c="${esc(c.id)}"><input type="number" min="0" class="cnt" placeholder="0"><span class="camp-prog"></span></td>`).join("")}
+      <td class="camp fu" data-c="${FU}"><input type="number" min="0" class="cnt" placeholder="0"><span class="camp-prog"></span><span class="due"></span></td>
+      <td class="c-status"></td><td class="num c-sent"></td>
+      <td class="c-now"></td><td class="nowrap c-time"></td><td class="nowrap c-act"></td></tr>`).join("");
+  body.querySelectorAll("tr[data-i]").forEach(tr => {
+    const a = data.accounts[+tr.dataset.i], p = pick(a);
+    const chk = tr.querySelector(".chk");
+    chk.checked = p.on;
+    chk.addEventListener("change", () => { p.on = chk.checked; savePicks(); updateAcctTable(); });
+    tr.querySelectorAll("td.camp").forEach(td => {
+      const inp = td.querySelector(".cnt"), cid = td.dataset.c;
+      inp.value = p.counts[cid] || "";
+      inp.addEventListener("input", () => {
+        p.counts[cid] = Math.max(0, parseInt(inp.value, 10) || 0);
+        if (p.counts[cid] > 0 && !p.on) { p.on = true; chk.checked = true; }
+        savePicks(); updateAcctTable();
+      });
+    });
+  });
+}
+
+function updateAcctTable() {
+  if (!data || !data.accounts.length) return;
+  document.querySelectorAll("#acctBody tr[data-i]").forEach(tr => {
+    const a = data.accounts[+tr.dataset.i], run = liveFor(a), p = pick(a);
+    // Opened with "Open" (no run): "opening" / "logged in" / "not logged in"
+    const browser = (data.browsers || {})[a], isOpen = browser === "logged in" || browser === "not logged in";
+    tr.querySelector(".chk").disabled = !!run;
+    tr.classList.toggle("on", !!run || (p.on && Object.keys(planFor(a)).length > 0));
+    tr.querySelectorAll("td.camp").forEach(td => {
+      const cid = td.dataset.c, c = data.campaigns.find(x => x.id === cid), inp = td.querySelector(".cnt"), prog = td.querySelector(".camp-prog");
+      const step = run && run.plan.find(s => s.id === cid);
+      inp.hidden = !!run; prog.hidden = !run;
+      if (cid === FU) {
+        const due = (data.followups_due || {})[a] || 0, dueEl = td.querySelector(".due");
+        dueEl.hidden = !!run;
+        dueEl.textContent = `${fmt(due)} due`; dueEl.classList.toggle("has", due > 0);
+        if (run) {
+          prog.className = "camp-prog" + (step && step.ended ? " ended" : "");
+          prog.textContent = step ? `${step.sent} / ${step.requested}` : "–";
+          prog.title = step ? (step.ended ? step.ended : `${step.skipped} not sent (already replied / skipped)`) : "Not part of this run";
+        } else {
+          inp.disabled = !due;
+          inp.title = due ? `Up to ${due} follow-ups are due for ${a} — how many to send`
+            : "No follow-ups due for this account (switch follow-ups on in a campaign, and they come due after its delay)";
+        }
+        return;
+      }
+      if (run) {
+        prog.className = "camp-prog" + (step && step.ended ? " ended" : "");
+        prog.textContent = step ? `${step.sent} / ${step.requested}` : "–";
+        prog.title = step ? (step.ended ? step.ended : `${step.skipped} skipped`) : "Not part of this run";
+      } else {
+        const noMsg = c && !c.pools[a], noOne = c && (!c.files || !c.pending);
+        inp.disabled = !!(noMsg || noOne);
+        inp.title = noMsg ? `No switched-on ${c.name} message goes via ${a} — open the campaign to change that`
+          : noOne ? (!c.files ? `${c.name} has no username files yet` : `Everyone in ${c.name} has been messaged`)
+          : `How many ${c.name} DMs ${a} sends`;
+      }
+    });
+    tr.querySelector(".c-status").innerHTML = run ? `<span class="pill ${statusClass(run.status)}">${esc(run.status)}</span>` +
+        (run.headless ? ` <span class="badge" title="Running with no browser window">headless</span>` : "")
+      : browser === "opening" ? `<span class="pill logging">opening…</span>`
+      : browser === "logged in" ? `<span class="pill running">open · logged in</span>`
+      : browser === "not logged in" ? `<span class="pill login">open · not logged in</span>`
+      : `<span class="pill">idle</span>`;
+    tr.querySelector(".c-sent").textContent = run && run.check ? "–"
+      : run ? `${run.sent} / ${run.requested}` + (run.skipped ? ` (${run.skipped} skipped)` : "") : "–";
+    tr.querySelector(".c-now").innerHTML = !run
+      ? (browser === "not logged in" ? `<span class="muted small">finish the login in its Chrome window</span>`
+        : isOpen ? `<span class="muted small">ready — no DMs until you start it</span>` : `<span class="muted">–</span>`)
+      : run.current ? `${campTag(run.current_campaign_name)} ${link(run.current)} <span class="muted small">${typeof run.current_variant === "number" ? "msg " + run.current_variant : esc(run.current_variant)}</span>`
+      : run.check && run.status === "checking replies" ? `<span class="muted small">going through the inbox…</span>`
+      : `<span class="muted small">${esc(run.status === "waiting" ? "pausing between DMs" : run.status)}</span>`;
+    tr.querySelector(".c-time").textContent = run ? duration(parseTime(run.started_at)) : "–";
+    const act = tr.querySelector(".c-act");
+    const want = !run ? `open:${isOpen ? "open" : browser || ""}` : run.status !== "stopping" ? "stop" : "";
+    if (act.dataset.want !== want) {
+      act.dataset.want = want;
+      act.innerHTML = !run
+        ? `<button class="sm" data-do="open" ${browser === "opening" ? "disabled" : ""}
+             title="Opens this account's Chrome (always with the window showing) and logs in if needed. Sends no DMs.">${browser === "logged in" ? "Show window" : browser === "not logged in" ? "Log in again" : browser === "opening" ? "Opening…" : "Open"}</button>
+           <button class="sm" data-do="check" ${browser === "opening" ? "disabled" : ""}
+             title="Goes through this account's Instagram inbox and records who answered your DMs. Sends nothing.">Check replies</button>`
+        : want === "stop" ? `<button class="danger sm" data-do="stop">Stop</button>` : "";
+    }
+    act.dataset.acct = a;
+  });
+  const idle = data.accounts.filter(a => !liveFor(a));
+  const chosen = idle.filter(a => pick(a).on && Object.keys(planFor(a)).length);
+  $("startBtn").disabled = !chosen.length;
+  $("startBtn").textContent = chosen.length > 1 ? `Start ${chosen.length} accounts` : "Start";
+  $("startHint").textContent = !chosen.length ? "Enter a number under a campaign (or Follow-ups) for the accounts you want to run."
+    : chosen.map(a => `${a}: ` + Object.entries(planFor(a)).map(([c, n]) => `${campName(c)} ${n}`).join(" + ")).join(" · ")
+      + (data.live.length ? " — joining the accounts already running" : "");
+  const allChk = $("allChk");
+  if (allChk) { allChk.checked = idle.length > 0 && idle.every(a => pick(a).on); allChk.disabled = !idle.length; }
+}
+
+$("acctBody").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-do]"); if (!b) return;
+  const account = b.closest("td").dataset.acct;
+  try {
+    if (b.dataset.do === "open") {
+      b.disabled = true; b.textContent = "Opening…";
+      await post("/api/open", {account});
+      toast(`Opening ${account} — it logs in by itself if it isn't already`);
+    }
+    else if (b.dataset.do === "check") {
+      b.disabled = true;
+      await post("/api/check", {account});
+      toast(`Checking ${account}'s inbox for replies — watch Live activity`);
+    }
+    else { await post("/api/stop", {account}); toast(`Stopping ${account} after its current DM…`); }
+    refresh();
+  } catch (err) { toast(err.message, true); }
+});
+$("startBtn").onclick = async () => {
+  const runs = data.accounts.filter(a => !liveFor(a) && pick(a).on)
+    .map(a => ({account: a, plan: planFor(a)})).filter(r => Object.keys(r.plan).length);
+  if (!runs.length) return toast("Enter how many DMs or follow-ups to send for at least one account.", true);
+  try {
+    await post("/api/start", {runs});
+    toast(runs.length > 1 ? `Started ${runs.length} accounts` : `Started ${runs[0].account}`);
+    runs.forEach(r => pick(r.account).on = false); savePicks();
+    refresh();
+  } catch (e) { toast(e.message, true); }
+};
+$("stopAllBtn").onclick = async () => {
+  try { await post("/api/stop", {}); toast("Stopping all accounts after their current DM…"); refresh(); }
+  catch (e) { toast(e.message, true); }
+};
+
+/* ---------- browser mode + delay (global) ---------- */
+function renderMode() {
+  const headless = !!data.settings.headless;
+  document.querySelectorAll("#modeTabs .tab").forEach(b => b.classList.toggle("active", (b.dataset.headless === "1") === headless));
+  $("modeHint").textContent = headless
+    ? "Headless: accounts you start run in the background with no Chrome window. If Instagram asks for a CAPTCHA / code, " +
+      "the run stops — click Open on that account to log in with the window showing, then start it again."
+    : "Show window: each account you start opens its own Chrome window so you can watch it work.";
+  if (document.activeElement !== $("delay")) $("delay").value = data.settings.delay;
+}
+$("modeTabs").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-headless]"); if (!b) return;
+  const headless = b.dataset.headless === "1";
+  if (!!data.settings.headless === headless) return;
+  try {
+    await post("/api/headless", {headless});
+    data.settings.headless = headless; renderMode();
+    toast((headless ? "Headless" : "Browser window") + (data.live.length ? " for accounts you start next" : " mode on"));
+  } catch (err) { toast(err.message, true); }
+});
+$("delay").addEventListener("change", async () => {
+  const delay = Math.max(0, +$("delay").value || 0);
+  try { await post("/api/delay", {delay}); data.settings.delay = delay; toast(`Accounts now wait ${delay}s between DMs`); }
+  catch (e) { toast(e.message, true); }
+});
+
+function renderHome() {
+  renderCards();
+  buildAcctTable(); updateAcctTable(); renderMode();
+  const live = data.live, busy = live.length > 0;
+  $("stopAllBtn").disabled = !live.some(r => r.status !== "stopping");
+  const waitingLogin = live.filter(r => r.status === "waiting for login");
+  $("loginBanner").hidden = !waitingLogin.length;
+  $("loginWho").textContent = waitingLogin.map(r => r.account).join(", ");
+  const starts = live.map(r => parseTime(r.started_at)).sort((a, b) => a - b);
+  $("kRunning").textContent = busy ? live.length : "0";
+  $("kSent").textContent = busy ? live.reduce((s, r) => s + r.sent, 0) : "–";
+  $("kSkipped").textContent = busy ? live.reduce((s, r) => s + r.skipped, 0) : "–";
+  $("kStarted").textContent = busy ? `${starts[0].toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})} · ${duration(starts[0])}` : "–";
+  renderConsole(); renderStats(); renderRuns();
+}
+
+function renderStats() {
+  $("statsBody").innerHTML = data.stats.length ? data.stats.map(s => `<tr>
+      <td>${tag(s.account)}</td><td class="num"><b>${s.sent}</b></td><td class="num">${s.today}</td>
+      <td class="num">${s.skipped}</td><td class="num">${s.replied}</td><td class="num">${s.followups}</td>
+      <td class="num">${s.runs}</td><td class="nowrap">${esc(s.last_run || "–")}</td>
+      <td class="nowrap">${s.last_check ? esc(s.last_check) : `<span class="muted">never</span>`}</td></tr>`).join("")
+    : `<tr><td colspan="9" class="empty">No accounts found in account_details.xlsx.</td></tr>`;
+}
+
+function renderConsole() {
+  const c = $("console");
+  const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 20;
+  const html = data.console.length ? data.console.map(l =>
+      `<div><span class="t">${esc(l.t)}</span>  ${l.account ? `<span class="who" style="color:${acctColor(l.account)}">[${esc(l.account)}]</span> ` : ""}<span class="${/ERROR|WARNING/.test(l.msg) ? "err" : ""}">${esc(l.msg)}</span></div>`).join("")
+    : `<div class="t">Nothing yet. Start accounts to see live activity here.</div>`;
+  if (c.dataset.h !== html) { c.innerHTML = html; c.dataset.h = html; if (atBottom) c.scrollTop = c.scrollHeight; }
+  $("consoleSub").textContent = data.live.length ? "current session — every account, colour-coded" : "last session";
+}
+
+function renderRuns() {
+  $("runsBody").innerHTML = data.runs.length ? data.runs.map(r => {
+    const a = parseTime(r.started_at), b = parseTime(r.ended_at);
+    const camps = r.plan && r.plan.length ? r.plan.map(s => `${campTag(s.name)} <span class="small" title="${esc(s.ended || "")}">${s.sent}/${s.requested}</span>`).join(" ")
+      : r.campaign_names.length ? r.campaign_names.map(campTag).join(" ")
+      : `<span class="small muted">${esc((r.list_file || "test_username.xlsx").split("/").pop())}</span>`;
+    return `<tr><td>${r.id}</td><td>${tag(r.account)}</td><td>${camps}</td>
+      <td class="nowrap">${esc(r.started_at)}</td>
+      <td class="nowrap">${esc(r.ended_at || "—")}</td><td class="nowrap">${duration(a, b)}</td>
+      <td class="num">${r.requested}</td><td class="num">${r.sent}</td><td class="num">${r.skipped}</td>
+      <td><span class="st ${statusClass(r.status)}">${esc(r.status)}</span></td><td class="small muted">${esc(r.note || "")}</td></tr>`;
+  }).join("") : `<tr><td colspan="11" class="empty">No runs yet.</td></tr>`;
+}
+
+/* ======================= ONE CAMPAIGN ======================= */
+function camp() { return data.campaign; }
+
+function renderCampaign() {
+  const c = camp();
+  if (!c) {
+    $("crumbName").textContent = "not found";
+    toast("That campaign doesn't exist any more.", true); go(null); return;
+  }
+  $("crumbName").textContent = c.name;
+  $("cTitle").textContent = c.name;
+  document.title = `${c.name} · DM Dashboard`;
+  const sum = data.campaigns.find(x => x.id === c.id) || {running: []};
+  const runs = data.live.filter(r => r.plan.some(s => s.id === c.id));
+  $("cLive").innerHTML = runs.length ? "running on " + runs.map(r => {
+    const s = r.plan.find(s => s.id === c.id); return `${tag(r.account)} ${s.sent}/${s.requested}`; }).join(" ") : "";
+  $("cPending").textContent = fmt(c.sheet.pending);
+  $("cSent").textContent = fmt(c.sheet.sent);
+  $("cTotal").textContent = fmt(c.sheet.total);
+  $("cFiles").textContent = c.lists.length;
+
+  // messages: only on first load of this campaign so polling never overwrites typing
+  if (messagesLoadedFor !== c.id) {
+    messagesLoadedFor = c.id;
+    $("perVariant").value = c.per_variant;
+    renderMessages(c.messages, c.message_accounts, c.message_enabled);
+  } else decorateMessages();
+
+  if (fuLoadedFor !== c.id) {
+    fuLoadedFor = c.id;
+    $("fuOn").checked = c.followup.enabled; $("fuDays").value = c.followup.days;
+    renderFuMessages(c.followup.messages); setFuSwitch();
+  } else decorateFuMessages();
+  renderFollowup(); renderReplies();
+  renderFiles(); renderQueue(); renderDms();
+}
+
+/* ---------- follow-up ---------- */
+const pct = (n, of) => of ? ` (${Math.round(n / of * 100)}%)` : "";
+function renderFollowup() {
+  const f = camp().followup, st = f.stats;
+  $("fReplied").textContent = fmt(st.replied);
+  $("fRepliedSub").textContent = `Replied${pct(st.replied, st.messaged)} of ${fmt(st.messaged)} messaged`;
+  $("fUndelivered").textContent = fmt(st.undelivered);
+  $("fSent").textContent = fmt(st.followed_up);
+  $("fSentSub").textContent = st.followed_up ? `Follow-ups sent · ${fmt(st.replied_after_followup)} replied after` : "Follow-ups sent";
+  $("fDue").textContent = f.enabled ? fmt(st.due) : "–";
+  $("fDueSub").textContent = f.enabled ? `Follow-ups due now · ${fmt(st.waiting)} not due yet` : "Follow-ups due (switched off)";
+  const due = Object.entries(f.due);
+  $("fuHint").innerHTML = !f.enabled ? "Switch follow-ups on, write the message and save — then they show up on the home page's <b>Follow-ups</b> column once due."
+    : !f.messages.length ? "Write a follow-up message and save."
+    : due.length ? `Due now: ${due.map(([a, n]) => `${tag(a)} ${fmt(n)}`).join(" ")} — send them from the <a href="#/">home page</a> (Follow-ups column). ` +
+      "Most recent first; each person gets one follow-up in this campaign."
+    : `Nobody is due yet — a follow-up comes due ${f.days} day${f.days == 1 ? "" : "s"} after the first DM if there's no reply.`;
+}
+function currentFu() { return [...document.querySelectorAll("#fuMessages textarea")].map(t => t.value); }
+function setFuSwitch() {
+  $("fuOn").closest(".switch").querySelector("span").textContent = $("fuOn").checked ? "Follow-ups on" : "Follow-ups off";
+}
+function markFuDirty() { fuDirty = true; $("fuDirty").hidden = false; }
+function renderFuMessages(list) {
+  const box = $("fuMessages"); box.innerHTML = "";
+  if (!list.length) list = [""];
+  list.forEach((text, i) => {
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.innerHTML = `<div class="msg-head"><span class="num">Follow-up ${i + 1}</span><span class="count"></span>
+        <button class="ghost" title="Remove this follow-up message">Remove</button></div>
+      <textarea placeholder="e.g. Hey! Just checking you saw my message above 😊 Happy to send the details if you're interested."></textarea>
+      <div class="chars"></div>`;
+    const ta = div.querySelector("textarea");
+    ta.value = text;
+    const upd = () => div.querySelector(".chars").textContent = `${ta.value.length} characters`;
+    upd();
+    ta.addEventListener("input", () => { upd(); markFuDirty(); });
+    div.querySelector(".msg-head button").addEventListener("click", () => {
+      const l = currentFu(); l.splice(i, 1); renderFuMessages(l); markFuDirty();
+    });
+    box.appendChild(div);
+  });
+  decorateFuMessages();
+}
+function decorateFuMessages() {
+  const counts = camp().followup.variant_counts || {}, n = document.querySelectorAll("#fuMessages .msg").length;
+  document.querySelectorAll("#fuMessages .msg").forEach((div, i) => {
+    div.querySelector(".count").textContent = `sent ${counts[i + 1] || 0}×` + (n > 1 ? " · they take turns" : "");
+  });
+}
+$("fuAddBtn").onclick = () => {
+  const l = currentFu(); l.push(""); renderFuMessages(l); markFuDirty();
+  const tas = document.querySelectorAll("#fuMessages textarea"); tas[tas.length - 1].focus();
+};
+$("fuOn").addEventListener("change", () => { setFuSwitch(); markFuDirty(); });
+$("fuDays").addEventListener("input", markFuDirty);
+$("fuSaveBtn").onclick = async () => {
+  const messages = currentFu().map(m => m.trim()).filter(Boolean), enabled = $("fuOn").checked;
+  const days = +$("fuDays").value;
+  if (!(days > 0)) return toast("Enter after how many days the follow-up goes out.", true);
+  if (enabled && !messages.length) return toast("Write the follow-up message first.", true);
+  try {
+    await post("/api/followup", {campaign: view.id, enabled, days, messages});
+    fuDirty = false; $("fuDirty").hidden = true; fuLoadedFor = null;
+    await refresh();
+    toast(enabled ? `Follow-ups on — after ${days} day${days === 1 ? "" : "s"} with no reply` : "Follow-up saved (switched off)");
+  } catch (e) { toast(e.message, true); }
+};
+
+/* ---------- replies ---------- */
+function renderReplies() {
+  const c = camp(), list = c.replies;
+  $("repliesSub").textContent = `${fmt(c.followup.stats.replied)} people answered` +
+    (c.followup.stats.replied > list.length ? ` (showing the latest ${list.length})` : "");
+  $("repliesBody").innerHTML = list.length ? list.map(r => `<tr>
+      <td>${link(r.username)}</td><td>${tag(r.account)}</td>
+      <td class="replytext"><span class="reply-text">“${esc(r.text || "")}”</span></td>
+      <td class="nowrap small">${esc(r.seen_at)}</td><td class="nowrap small">${esc(r.dm_at)}</td>
+      <td class="small">${r.followed_up ? (r.seen_at > r.followed_up ? `<span class="badge reply">replied after it</span>` : `sent ${esc(r.followed_up.slice(0, 10))}`) : "–"}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No replies found yet. Click <b>Check replies</b> for an account on the <a href="#/">home page</a>.</td></tr>`;
+}
+const outcomeBadge = (outcome, reply, followedUp) =>
+  outcome === "replied" ? `<span class="badge reply" title="${esc(reply || "")}">replied</span>`
+  : outcome === "undelivered" ? `<span class="badge warn" title="Instagram didn't deliver it">not delivered</span>`
+  : followedUp ? `<span class="badge" title="${esc(followedUp)}">followed up</span>` : "";
+
+/* ---------- messages editor ---------- */
+function currentMessages() { return [...document.querySelectorAll("#messages textarea")].map(t => t.value); }
+// Which accounts send each message; [] = all accounts. Kept on each card as div._via.
+function currentVia() { return [...document.querySelectorAll("#messages .msg")].map(d => [...d._via]); }
+// Each message's On / Off switch; off = kept, but no account sends it.
+function currentEnabled() { return [...document.querySelectorAll("#messages .msg .en")].map(c => c.checked); }
+function setEnabled(div, on) {
+  const chk = div.querySelector(".en");
+  chk.checked = on;
+  div.classList.toggle("off", !on);
+  div.querySelector(".switch span").textContent = on ? "On" : "Off — not sent";
+  chk.title = on ? "Click to stop sending this message" : "Click to start sending this message again";
+  updateMsgSummary();
+}
+function updateMsgSummary() {
+  const on = currentEnabled(), n = on.filter(Boolean).length;
+  $("msgSummary").textContent = on.length ? `· ${n} of ${on.length} on` : "";
+}
+function renderMessages(list, via, enabled) {
+  const box = $("messages"); box.innerHTML = "";
+  if (!list.length) list = [""];
+  via = via || []; enabled = enabled || [];
+  list.forEach((text, i) => {
+    const div = document.createElement("div");
+    div.className = "msg"; div.dataset.i = i;
+    div._via = [...(via[i] || [])];
+    div.innerHTML = `<div class="msg-head"><label class="switch"><input type="checkbox" class="en"><span></span></label>
+        <span class="num">Message ${i + 1}</span>
+        <span class="on-it"></span><span class="count"></span>
+        <button class="ghost" title="Remove this message">Remove</button></div>
+      <textarea placeholder="Write message ${i + 1}…"></textarea><div class="chars"></div>
+      <div class="via"></div>`;
+    const ta = div.querySelector("textarea");
+    ta.value = text;
+    const updChars = () => div.querySelector(".chars").textContent = `${ta.value.length} characters`;
+    updChars();
+    ta.addEventListener("input", () => { updChars(); markDirty(); });
+    setEnabled(div, enabled[i] !== false);
+    div.querySelector(".en").addEventListener("change", e => { setEnabled(div, e.target.checked); markDirty(); });
+    div.querySelector(".msg-head button").addEventListener("click", () => {
+      const msgs = currentMessages(), vias = currentVia(), ons = currentEnabled();
+      msgs.splice(i, 1); vias.splice(i, 1); ons.splice(i, 1); renderMessages(msgs, vias, ons); markDirty();
+    });
+    div.querySelector(".via").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.all) div._via = [];
+      else {
+        const a = b.dataset.acct;
+        div._via = div._via.includes(a) ? div._via.filter(x => x !== a) : [...div._via, a];
+      }
+      renderVia(div); markDirty();
+    });
+    box.appendChild(div);
+    renderVia(div);
+  });
+  updateMsgSummary();
+  decorateMessages();
+}
+function renderVia(div) {
+  const accts = [...(data ? data.accounts : [])];
+  div._via.forEach(a => { if (!accts.includes(a)) accts.push(a); }); // assigned but no longer in account_details.xlsx
+  const all = !div._via.length;
+  div.querySelector(".via").innerHTML = `<span class="lbl">Send via</span>
+    <button class="all ${all ? "on" : ""}" data-all="1" title="Every account can send this message">All accounts</button>` +
+    accts.map(a => {
+      const on = div._via.includes(a), gone = data && !data.accounts.includes(a);
+      return `<button class="${on ? "on" : ""} ${gone ? "gone" : ""}" data-acct="${esc(a)}"
+        style="${on ? `background:${acctColor(a)}` : ""}"
+        title="${gone ? "This account isn't in account_details.xlsx any more — click to remove it" :
+          on ? `Click so ${esc(a)} stops sending this message` : `Click so only the ticked accounts send this message`}">${esc(a)}</button>`;
+    }).join("");
+  div.dataset.acctKey = data ? data.accounts.join("\n") : "";
+}
+function markDirty() { messagesDirty = true; $("dirty").hidden = false; }
+function decorateMessages() {
+  const c = camp(); if (!c) return;
+  const counts = c.variant_counts || {};
+  document.querySelectorAll("#messages .msg").forEach((div, i) => {
+    if (div.dataset.acctKey !== data.accounts.join("\n")) renderVia(div);
+    div.querySelector(".count").textContent = `sent ${counts[i + 1] || 0}× in this campaign`;
+    // Which accounts will use this message for their next DM here.
+    const on = messagesDirty ? [] : c.rotation.filter(r => r.variant === i + 1 && data.accounts.includes(r.account)).map(r => r.account);
+    div.querySelector(".on-it").innerHTML = on.length ? "next for " + on.map(tag).join(" ") : "";
+    div.classList.toggle("next", on.length > 0);
+  });
+}
+$("addBtn").onclick = () => {
+  const msgs = currentMessages(), vias = currentVia(), ons = currentEnabled();
+  msgs.push(""); vias.push([]); ons.push(true); renderMessages(msgs, vias, ons); markDirty();
+  const tas = document.querySelectorAll("#messages textarea"); tas[tas.length - 1].focus();
+};
+function setAllEnabled(on) {
+  const divs = document.querySelectorAll("#messages .msg");
+  if (![...divs].some(d => d.querySelector(".en").checked !== on)) return;
+  divs.forEach(d => setEnabled(d, on)); markDirty();
+}
+$("allOnBtn").onclick = () => setAllEnabled(true);
+$("allOffBtn").onclick = () => setAllEnabled(false);
+$("perVariant").addEventListener("input", markDirty);
+$("saveBtn").onclick = async () => {
+  const vias = currentVia(), ons = currentEnabled();
+  const kept = currentMessages().map((m, i) => [m.trim(), vias[i], ons[i]]).filter(([m]) => m);
+  if (!kept.length) return toast("Write at least one message.", true);
+  const messages = kept.map(([m]) => m), message_accounts = kept.map(([, v]) => v), message_enabled = kept.map(([, , on]) => on);
+  // Accounts that would end up with no switched-on message to send here.
+  const idle = data.accounts.filter(a => !message_accounts.some((v, i) => message_enabled[i] && (!v.length || v.includes(a))));
+  try {
+    await post("/api/settings", {campaign: view.id, messages, message_accounts, message_enabled,
+                                 per_variant: +$("perVariant").value || 5});
+    messagesDirty = false; $("dirty").hidden = true;
+    messagesLoadedFor = null; await refresh();
+    if (!message_enabled.some(Boolean)) return toast("Saved — every message is off, so this campaign can't be sent", true);
+    if (idle.length) return toast(`Saved — but no switched-on message goes via ${idle.join(", ")}, so they can't send this campaign`, true);
+    toast("Messages saved");
+  } catch (e) { toast(e.message, true); }
+};
+
+$("renameBtn").onclick = async () => {
+  const c = camp(); if (!c) return;
+  const name = prompt("New name for this campaign:", c.name);
+  if (!name || name.trim() === c.name) return;
+  try { await post("/api/campaigns/rename", {id: c.id, name}); toast("Renamed"); refresh(); }
+  catch (e) { toast(e.message, true); }
+};
+$("deleteBtn").onclick = () => camp() && deleteCampaign(camp().id);
+
+/* ---------- files ---------- */
+function renderFiles() {
+  const c = camp();
+  $("filesBody").innerHTML = c.lists.length ? c.lists.map(l => `<tr>
+      <td><b>${esc(l.name)}</b>${l.error ? `<div class="small" style="color:var(--danger)">${esc(l.error)}</div>` : ""}</td>
+      <td class="num">${fmt(l.usernames)}</td>
+      <td class="num"><b>${fmt(l.new)}</b></td>
+      <td class="num muted">${l.dupes ? fmt(l.dupes) : "–"}</td>
+      <td class="num">${fmt(l.sent)}</td>
+      <td class="num muted">${l.no_handle ? fmt(l.no_handle) : "–"}</td>
+      <td class="nowrap"><button class="sm ghost" data-rm="${esc(l.file)}" title="Take this file out of the campaign">Remove</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">No files yet. Click <b>+ Add Excel / CSV…</b> or drop files here.</td></tr>`;
+}
+$("filesBody").addEventListener("click", async e => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  const file = b.dataset.rm, name = file.split("/").pop();
+  if (!confirm(`Remove ${name} from ${camp().name}?\n\nThe file is moved to target_lists/_removed (not destroyed). ` +
+               `People already messaged from it stay recorded, so they won't be messaged again in this campaign.`)) return;
+  try { await post("/api/lists/remove", {campaign: view.id, file}); toast(`Removed ${name}`); refresh(); }
+  catch (err) { toast(err.message, true); }
+});
+
+async function uploadFiles(files) {
+  files = [...files].filter(Boolean);
+  if (!files.length) return;
+  const bad = files.find(f => !/\.(xlsx|csv)$/i.test(f.name));
+  if (bad) return toast(`${bad.name}: upload .xlsx or .csv files only.`, true);
+  const btn = $("uploadBtn"); btn.disabled = true;
+  try {
+    for (const [i, file] of files.entries()) {
+      btn.textContent = files.length > 1 ? `Adding ${i + 1} of ${files.length}…` : "Adding…";
+      let r;
+      try { r = await fetch(`/api/upload?campaign=${encodeURIComponent(view.id)}&name=${encodeURIComponent(file.name)}`, {method: "POST", body: file}); }
+      catch (e) { $("offline").hidden = false; throw new Error("Dashboard server isn't running"); }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`${file.name}: ${j.error || r.statusText}`);
+      toast(`${file.name}: ${fmt(j.usernames)} usernames, ${fmt(j.new)} new` + (j.dupes ? ` (${fmt(j.dupes)} were already in this campaign)` : "")
+            + (j.no_handle ? ` · ${fmt(j.no_handle)} rows had no Instagram username` : ""));
+    }
+    queueTab = "pending";
+    await refresh();
+  } catch (e) { toast(e.message, true); refresh(); }
+  finally { btn.disabled = false; btn.textContent = "+ Add Excel / CSV…"; $("fileInput").value = ""; }
+}
+$("uploadBtn").onclick = () => $("fileInput").click();
+$("fileInput").addEventListener("change", e => uploadFiles(e.target.files));
+(() => {
+  const sec = $("filesSection"), ov = $("dropOverlay");
+  const isFileDrag = e => [...(e.dataTransfer?.types || [])].includes("Files");
+  let depth = 0;
+  const hide = () => { depth = 0; ov.hidden = true; };
+  sec.addEventListener("dragenter", e => { if (!isFileDrag(e)) return; e.preventDefault(); depth++; ov.hidden = false; });
+  sec.addEventListener("dragover", e => { if (isFileDrag(e)) e.preventDefault(); });
+  sec.addEventListener("dragleave", () => { if (--depth <= 0) hide(); });
+  sec.addEventListener("drop", e => { e.preventDefault(); hide(); uploadFiles(e.dataTransfer.files); });
+  // Safety nets: a drop/cancel anywhere else, or the window losing the drag, also clears it.
+  window.addEventListener("drop", e => { e.preventDefault(); hide(); });
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("dragend", hide);
+  document.addEventListener("mouseleave", hide);
+})();
+
+/* ---------- queue ---------- */
+let queueTab = "pending";
+function renderQueue() {
+  const c = camp(), q = c.queue, sh = c.sheet;
+  $("listSub").textContent = `${fmt(sh.pending)} to message · ${fmt(sh.sent)} already messaged · ${fmt(sh.total)} unique` +
+    (sh.no_handle ? ` · ${fmt(sh.no_handle)} rows left out (no Instagram username)` : "");
+  const nu = $("nextUp");
+  const running = data.live.filter(r => r.plan.some(s => s.id === c.id && !s.ended && s.sent < s.requested));
+  if (!c.lists.length) {
+    nu.className = "next-up done";
+    nu.innerHTML = `<div><b>No usernames yet.</b> Add an Excel / CSV file above.</div>`;
+  } else if (!q.pending.length) {
+    nu.className = "next-up done";
+    nu.innerHTML = `<div><b>Everyone in this campaign has been messaged.</b> Add another file to keep going.</div>`;
+  } else {
+    const sending = data.live.filter(r => r.current && r.current_campaign === c.id);
+    const n = q.upcoming[0], after = q.upcoming.slice(1, 4).map(p => "@" + esc(p.username)).join(", ");
+    const freeNote = running.length ? "goes to whichever account sends this campaign next" : "goes to the first account you start on this campaign";
+    nu.className = "next-up";
+    nu.innerHTML = `
+      ${sending.length ? `<div class="sending"><div class="lbl">Sending now</div>
+        ${sending.map(r => `<div>${tag(r.account)} → ${link(r.current)} <span class="muted small">message ${r.current_variant}</span></div>`).join("")}</div>` : ""}
+      ${n ? `<div><div class="lbl">Next in line</div><div class="big">${link(n.username)}</div>
+        <div class="muted small">${freeNote}</div></div>` : `<div><div class="lbl">Next in line</div><div class="muted">Nobody left after these.</div></div>`}
+      ${after ? `<div class="then"><div class="lbl">Then</div>${after}${q.upcoming.length > 4 ? ` +${fmt(sh.pending - 4)} more` : ""}</div>` : ""}`;
+  }
+
+  $("tabPending").textContent = `To message (${fmt(sh.pending)})`;
+  $("tabSent").textContent = `Already messaged (${fmt(sh.sent)})`;
+  $("tabPending").classList.toggle("active", queueTab === "pending");
+  $("tabSent").classList.toggle("active", queueTab === "sent");
+
+  const term = $("qSearch").value.trim().toLowerCase().replace(/^@/, "");
+  const nextName = q.upcoming[0]?.username;
+  let head, rows, total;
+  if (queueTab === "pending") {
+    head = `<tr><th class="num">#</th><th>Username</th><th>Status</th><th>Note</th></tr>`;
+    const list = q.pending.map((p, i) => ({...p, pos: i + 1})).filter(p => !term || p.username.includes(term));
+    total = sh.pending;
+    rows = list.map(p => {
+      const run = p.sending_by && liveFor(p.sending_by);
+      const status = p.sending_by ? `<span class="badge ok">sending now</span> ${tag(p.sending_by)}${run ? ` <span class="muted small">message ${run.current_variant}</span>` : ""}`
+        : p.claimed_by ? `<span class="badge">skipped this session</span> ${tag(p.claimed_by)}`
+        : p.username === nextName ? `<span class="badge accent">next</span>` : `<span class="muted small">waiting</span>`;
+      const cls = p.sending_by ? "is-sending" : p.username === nextName ? "is-next" : "";
+      return `<tr class="${cls}"><td class="num">${p.pos}</td><td>${link(p.username)}</td><td>${status}</td>
+        <td class="small muted">${p.last_skip ? "skipped before (" + esc(p.last_skip) + ")" : ""}</td></tr>`;
+    });
+  } else {
+    head = `<tr><th>Username</th><th>Sent by account</th><th>Message</th><th>When</th><th>Outcome</th></tr>`;
+    const list = q.sent.filter(p => !term || p.username.includes(term));
+    total = sh.sent;
+    rows = list.map(p => `<tr><td>${link(p.username)}</td><td>${p.sent_by ? tag(p.sent_by) : "—"}</td>
+        <td>${p.variant ? "Message " + p.variant : "—"}</td><td class="nowrap">${esc(p.at || "marked sent in the sheet")}</td>
+        <td>${outcomeBadge(p.outcome, p.reply, p.followed_up)}</td></tr>`);
+  }
+  $("queueHead").innerHTML = head;
+  $("queueBody").innerHTML = rows.length ? rows.join("") :
+    `<tr><td colspan="5" class="empty">${term ? "No matches." : queueTab === "pending" ? "Nobody left to message." : "Nobody messaged yet in this campaign."}</td></tr>`;
+  const shown = queueTab === "pending" ? q.pending.length : q.sent.length;
+  $("queueNote").textContent = (total > shown ? `Showing the first ${fmt(shown)} of ${fmt(total)}. ` : "") +
+    (queueTab === "pending" ? "Each username goes to exactly one account. Skipped ones aren't retried by another account this session; they're tried again next time." : "");
+}
+$("tabPending").onclick = () => { queueTab = "pending"; renderQueue(); };
+$("tabSent").onclick = () => { queueTab = "sent"; renderQueue(); };
+$("qSearch").addEventListener("input", () => camp() && renderQueue());
+
+/* ---------- DM log ---------- */
+function renderDms() {
+  const dms = camp().dms;
+  const accs = [...new Set(dms.map(d => d.account).concat(data.accounts))].sort();
+  const fa = $("fAccount"), aOpts = `<option value="">All accounts</option>` + accs.map(a => `<option>${esc(a)}</option>`).join("");
+  if (fa.dataset.opts !== aOpts) { const v = fa.value; fa.innerHTML = aOpts; fa.dataset.opts = aOpts; fa.value = v; }
+  const vs = [...new Set(dms.map(d => d.variant).filter(v => v != null))].sort((a, b) => a - b);
+  const fv = $("fVariant"), vOpts = `<option value="">All messages</option>` + vs.map(v => `<option value="${v}">Message ${v}</option>`).join("");
+  if (fv.dataset.opts !== vOpts) { const v = fv.value; fv.innerHTML = vOpts; fv.dataset.opts = vOpts; fv.value = v; }
+
+  const acc = fa.value, stt = $("fStatus").value, vr = fv.value, q = $("fSearch").value.trim().toLowerCase(), kind = $("fKind").value;
+  const rows = dms.filter(d => (!acc || d.account === acc) &&
+    (!stt || (stt === "answered" ? d.outcome === "replied" : d.status === stt)) &&
+    (!kind || (kind === "followup") === (d.kind === "followup")) &&
+    (!vr || String(d.variant) === vr) &&
+    (!q || d.target.toLowerCase().includes(q) || (d.message || "").toLowerCase().includes(q)));
+  $("dmCount").textContent = `${rows.length} shown` + (dms.length >= 1000 ? " (latest 1000)" : "");
+  const open = new Set([...document.querySelectorAll("#dmsBody .open")].map(e => e.dataset.id));
+  $("dmsBody").innerHTML = rows.length ? rows.map(d => `<tr>
+      <td class="nowrap">${esc(d.at)}</td><td>${tag(d.account)}</td>
+      <td>${link(d.target)}</td>
+      <td class="small">${d.kind === "followup" ? `<span class="badge">follow-up</span>` : "DM"}</td>
+      <td>${d.variant ?? "–"}</td>
+      <td class="msgtext">${d.message ? `<div data-id="${d.id}" class="${open.has(String(d.id)) ? "open" : ""}" title="Click to expand">${esc(d.message)}</div>` : `<span class="muted">${esc(d.reason || "")}</span>`}</td>
+      <td><span class="st ${d.status}">${esc(d.status === "undelivered" ? "not delivered" : d.status === "replied" ? "already replied" : d.status)}</span></td>
+      <td class="small">${outcomeBadge(d.outcome, d.reply, d.followed_up)}</td><td>#${d.run_id}</td></tr>`).join("")
+    : `<tr><td colspan="9" class="empty">No DMs logged in this campaign yet.</td></tr>`;
+}
+$("dmsBody").addEventListener("click", e => { const d = e.target.closest("td.msgtext div"); if (d) d.classList.toggle("open"); });
+["fAccount", "fStatus", "fVariant", "fKind"].forEach(id => $(id).addEventListener("change", () => camp() && renderDms()));
+$("fSearch").addEventListener("input", () => camp() && renderDms());
+
+/* ======================= shared ======================= */
+function render() {
+  const live = data.live, busy = live.length > 0;
+  const pill = $("statusPill");
+  const waitingLogin = live.filter(r => r.status === "waiting for login");
+  pill.textContent = !busy ? "idle" : waitingLogin.length ? `${waitingLogin.length} waiting for login`
+    : `${live.length} account${live.length > 1 ? "s" : ""} running`;
+  pill.className = "pill " + (!busy ? "" : waitingLogin.length ? "login" : "running");
+  const pending = data.campaigns.reduce((s, c) => s + c.pending, 0);
+  $("headInfo").textContent = `${data.campaigns.length} campaign${data.campaigns.length === 1 ? "" : "s"} · ${fmt(pending)} usernames to message`;
+  if (view.name === "home") { document.title = "DM Dashboard"; renderHome(); }
+  else renderCampaign();
+}
+
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const url = "/api/state" + (view.name === "campaign" ? "?campaign=" + encodeURIComponent(view.id) : "");
+    let r;
+    try { r = await fetch(url, {cache: "no-store"}); }
+    catch (e) {
+      $("offline").hidden = false;
+      $("statusPill").textContent = "server not running";
+      $("statusPill").className = "pill stopping";
+      return;
+    }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) { toast("Server error: " + ((j && j.error) || r.statusText), true); return; }
+    // Ignore a reply for a page we've since left.
+    if (view.name === "campaign" && !("campaign" in j) && j.campaigns.some(c => c.id === view.id)) return;
+    data = j;
+    $("offline").hidden = true;
+    try { render(); }
+    catch (e) { console.error(e); toast("Display error: " + e.message, true); }
+  } finally { refreshing = false; }
+}
+// Opened by double-clicking the .html file: jump to the real server address instead.
+if (location.protocol === "file:") location.replace("http://127.0.0.1:8765/");
+view = readRoute(); showView();
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
